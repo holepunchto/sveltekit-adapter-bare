@@ -236,6 +236,8 @@ function patch_dynamic_imports(dir) {
       // Leave JSDoc type imports like `import('./types.js').CspConfig` alone.
       const line = src.slice(src.lastIndexOf('\n', offset) + 1, offset)
       if (/^\s*(\*|\/\/)/.test(line)) return match
+      // or one inside a block comment opened earlier on the line, like an inline /** @type {import('./x.js')} */
+      if (line.lastIndexOf('/*') > line.lastIndexOf('*/')) return match
 
       let name = hoisted.get(specifier)
       if (!name) {
