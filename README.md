@@ -48,6 +48,7 @@ Options:
 | `window.width`       | `800`     | Native window width in pixels.                  |
 | `window.height`      | `600`     | Native window height in pixels.                 |
 | `window.inspectable` | `false`   | Enable the WebView's remote DevTools inspector. |
+| `updates`            | `{}`      | `false` turns Pear updates off; `{ prompt: false }` keeps them but drops the built-in prompt. |
 
 ## Vite plugin
 
@@ -91,6 +92,56 @@ To intercept the event and run custom logic, listen for the cancelable `bare:bac
 Calling `e.preventDefault()` suppresses the default `history.back()`. To close the app explicitly use `BackHandler.close()` from `bare-navigation-android`.
 
 > **Manifest requirement**: add `android:enableOnBackInvokedCallback="true"` to your `<application>` tag and set `minSdkVersion` to at least 33. Without the flag, edge-swipe gestures are not intercepted (button presses still work).
+
+## Over-the-air updates with Pear
+
+Give the app a Pear link and it updates itself: set `upgrade` in `package.json`, next to a
+`version` that rises with each release.
+
+```json
+{ "name": "recipe-box", "productName": "Recipe Box", "version": "1.0.3", "upgrade": "pear://…" }
+```
+
+`pear touch` makes the link. Stage each release as `package.json` at the root and the built app
+under `by-arch/<platform>-<arch>/app/`, the layout [pear-runtime-updater](https://github.com/holepunchto/pear-runtime-updater) reads:
+
+```
+stage/package.json
+stage/by-arch/linux-x64/app/Recipe Box.AppImage
+stage/by-arch/darwin-arm64/app/Recipe Box.app
+```
+
+each named after `productName` (or `name`), as `bare-build --package` makes them. Then
+`pear stage <link> stage` and `pear seed <link>`. People install it with `pear install <link>`.
+
+The installed app looks for updates while it runs and downloads them in the background. When
+one is ready it asks, in a native dialog, whether to restart into it; the update swaps the
+installed `.AppImage` or `.app` for the new one and opens it again.
+
+Your own update UI instead: set `updates: { prompt: false }` and listen in the page.
+
+```svelte
+<script>
+  import { onMount } from 'svelte'
+  let update = $state({ status: 'off' })
+  onMount(async () => {
+    update = await (await fetch('/__bare/update')).json()
+    const changed = (e) => (update = e.detail)
+    window.addEventListener('bare:update', changed)
+    return () => window.removeEventListener('bare:update', changed)
+  })
+  // restarts into the update; the app exits and the new version opens
+  const restart = () => fetch('/__bare/update', { method: 'POST' })
+</script>
+
+{#if update.status === 'ready'}
+  <button onclick={restart}>Restart to update to {update.next}</button>
+{/if}
+```
+
+`status` is `off` (no link, or not an installed bundle), `current`, `downloading` (with
+`progress` from 0 to 1), `ready` (with `next`, the new version) or `error`. Without `upgrade`, the
+updater, Corestore and Hyperswarm stay out of the bundle.
 
 ## Graceful shutdown and `sveltekit:close`
 

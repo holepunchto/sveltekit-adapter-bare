@@ -36,10 +36,11 @@ export function vitePlugin() {
 
 /**
  * @typedef {{ width?: number, height?: number, inspectable?: boolean }} WindowOpts
- * @type {(opts?: { out?: string, window?: WindowOpts }) => import('@sveltejs/kit').Adapter}
+ * @typedef {{ prompt?: boolean }} UpdatesOpts
+ * @type {(opts?: { out?: string, window?: WindowOpts, updates?: UpdatesOpts | false }) => import('@sveltejs/kit').Adapter}
  */
 export default function (opts = {}) {
-  const { out = 'build', window: win = {} } = opts
+  const { out = 'build', window: win = {}, updates = {} } = opts
   const { width = 800, height = 600, inspectable = false } = win
 
   return {
@@ -182,6 +183,9 @@ export default function (opts = {}) {
       mkdirSync(join(out, 'prerendered'), { recursive: true })
       writeFileSync(join(out, 'assets.js'), generate_assets_module(out))
 
+      const over_the_air = updates_config(pkg, updates)
+      if (over_the_air) builder.log.minor(`Updates from ${over_the_air.upgrade}`)
+
       builder.copy(files, out, {
         replace: {
           HANDLER: './handler.js',
@@ -189,14 +193,42 @@ export default function (opts = {}) {
           SERVER: './server/index.js',
           WINDOW_WIDTH: String(width),
           WINDOW_HEIGHT: String(height),
-          WINDOW_INSPECTABLE: String(inspectable)
+          WINDOW_INSPECTABLE: String(inspectable),
+          BARE_UPDATES: JSON.stringify(over_the_air)
         }
       })
+
+      // without an upgrade link the updater and its swarm stay out of the bundle entirely
+      if (!over_the_air) {
+        writeFileSync(join(out, 'updates.js'), 'export async function startUpdates() {\n  return null\n}\n')
+      }
     },
 
     supports: {
       read: () => true
     }
+  }
+}
+
+/**
+ * The app's Pear updates, from package.json: "upgrade" is its pear:// link and "version" must rise
+ * for a staged build to count as an update. null when it has no link or updates are turned off.
+ * @param {Record<string, any>} pkg
+ * @param {UpdatesOpts | false} updates
+ */
+function updates_config(pkg, updates) {
+  if (updates === false || !pkg.upgrade) return null
+  if (!/^pear:\/\//.test(pkg.upgrade)) {
+    throw new Error(`package.json "upgrade" must be a pear:// link, not ${pkg.upgrade}`)
+  }
+  if (!pkg.version) throw new Error('package.json needs a "version" for updates to compare against')
+
+  return {
+    upgrade: pkg.upgrade,
+    version: pkg.version,
+    name: pkg.name,
+    title: pkg.productName || pkg.name,
+    prompt: updates.prompt !== false
   }
 }
 

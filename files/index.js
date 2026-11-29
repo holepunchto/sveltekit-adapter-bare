@@ -1,10 +1,11 @@
 import http from 'bare-http1'
 import process from 'bare-process'
 import { webcrypto } from 'bare-crypto'
-import { Window, View, WebView } from 'bare-native'
+import { Window, View, WebView, Alert } from 'bare-native'
 import { command, flag } from 'paparam'
 import { handler } from 'HANDLER'
 import BackHandler from '#navigation'
+import { startUpdates } from './updates.js'
 
 globalThis.crypto = webcrypto
 
@@ -30,7 +31,25 @@ const width = Number(cmd.flags.width ?? WINDOW_WIDTH)
 const height = Number(cmd.flags.height ?? WINDOW_HEIGHT)
 const inspectable = cmd.flags.inspectable === true || WINDOW_INSPECTABLE
 
+// { upgrade, version, name, title, prompt } from the app's package.json, or null without an upgrade link
+const UPDATES = BARE_UPDATES
+let updates = null
+let updateState = UPDATES ? { status: 'current', version: UPDATES.version } : { status: 'off' }
+
 const server = http.createServer((req, res) => {
+  // the app's own update UI reads the state here and restarts into the update with a POST
+  if (req.url === '/__bare/update') {
+    if (req.method === 'POST') {
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ restarting: updateState.status === 'ready' }))
+      restartIntoUpdate()
+      return
+    }
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify(updateState))
+    return
+  }
+
   handler(req, res, () => {
     res.statusCode = 404
     res.end('Not Found')
@@ -56,7 +75,30 @@ function parse_cookies(header) {
 }
 
 let win = null
+let webView = null
 let shuttingDown = false
+let prompted = false
+
+function onUpdate(state) {
+  updateState = state
+  if (webView) {
+    const detail = JSON.stringify(state)
+    webView.url = `javascript:window.dispatchEvent(new CustomEvent("bare:update",{detail:${detail}}))`
+  }
+
+  // the free update UI: one native prompt per update, unless the app shows its own
+  if (state.status === 'ready' && UPDATES.prompt && !prompted) {
+    prompted = true
+    Alert.alert(`${UPDATES.title} ${state.next} is ready`, 'Restart now to update?', [
+      { text: 'Later', style: 'cancel' },
+      { text: 'Restart', onPress: () => restartIntoUpdate() }
+    ])
+  }
+}
+
+async function restartIntoUpdate() {
+  if (updates && (await updates.restart())) shutdown()
+}
 
 async function shutdown() {
   if (shuttingDown) return
@@ -67,6 +109,9 @@ async function shutdown() {
   if (handlers.length) {
     await Promise.all(handlers.map((fn) => Promise.resolve().then(fn)))
   }
+
+  // closing the swarm can wait on peers; the app is leaving either way
+  if (updates) await Promise.race([updates.close().catch(() => {}), new Promise((r) => setTimeout(r, 1000))])
 
   try {
     server.close()
@@ -88,7 +133,7 @@ server.listen(requested_port, host, () => {
   console.log(`Listening on http://${host}:${port}`)
 
   win = new Window(width, height)
-  const webView = new WebView()
+  webView = new WebView()
   webView.style = { flex: 1 }
   webView.inspectable = inspectable
   webView.url = `http://localhost:${port}`
@@ -99,6 +144,12 @@ server.listen(requested_port, host, () => {
   root.style = { flex: 1 }
   root.appendChild(webView)
   win.content(root).show()
+
+  if (UPDATES) {
+    startUpdates({ ...UPDATES, onchange: onUpdate })
+      .then((started) => (updates = started))
+      .catch((err) => onUpdate({ ...updateState, status: 'error', error: String(err?.message ?? err) }))
+  }
 
   // AppKitWindow (macOS) emits 'willClose' when the user clicks the red X.
   // Without this the process keeps running after the window is gone.
