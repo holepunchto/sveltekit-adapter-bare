@@ -7,6 +7,10 @@
       "android": "./libs/navigation/android.js",
       "default": "./libs/navigation/default.js"
     },
+    "#exit": {
+      "linux": "./libs/exit/linux.js",
+      "default": "./libs/exit/default.js"
+    },
     "process": {
       "bare": "bare-process",
       "default": "process"

@@ -5,6 +5,7 @@ import { Window, View, WebView, Alert } from 'bare-native'
 import { command, flag } from 'paparam'
 import { handler } from 'HANDLER'
 import BackHandler from '#navigation'
+import { exit } from '#exit'
 import { startUpdates } from './updates.js'
 
 globalThis.crypto = webcrypto
@@ -101,7 +102,7 @@ async function restartIntoUpdate() {
   if (updates && (await updates.restart())) shutdown()
 }
 
-async function shutdown() {
+async function shutdown(signal) {
   if (shuttingDown) return
   shuttingDown = true
 
@@ -111,8 +112,7 @@ async function shutdown() {
     await Promise.all(handlers.map((fn) => Promise.resolve().then(fn)))
   }
 
-  // closing the swarm can wait on peers; the app is leaving either way
-  if (updates) await Promise.race([updates.close().catch(() => {}), new Promise((r) => setTimeout(r, 1000))])
+  if (updates) await updates.close().catch(() => {})
 
   try {
     server.close()
@@ -121,11 +121,11 @@ async function shutdown() {
   try {
     win?.native?.close()
   } catch {}
-  process.exit(0)
+  exit(signal)
 }
 
-process.on('SIGINT', shutdown)
-process.on('SIGTERM', shutdown)
+process.on('SIGINT', () => shutdown('SIGINT'))
+process.on('SIGTERM', () => shutdown('SIGTERM'))
 
 server.listen(requested_port, host, () => {
   // `port: 0` asks the OS for a free port; read the real one back so the
@@ -149,12 +149,14 @@ server.listen(requested_port, host, () => {
   if (UPDATES) {
     startUpdates({ ...UPDATES, onchange: onUpdate })
       .then((started) => (updates = started))
-      .catch((err) => onUpdate({ ...updateState, status: 'error', error: String(err?.message ?? err) }))
+      .catch((err) =>
+        onUpdate({ ...updateState, status: 'error', error: String(err?.message ?? err) })
+      )
   }
 
   // AppKitWindow (macOS) emits 'willClose' when the user clicks the red X.
   // Without this the process keeps running after the window is gone.
-  win.native?.on?.('willClose', shutdown)
+  win.native?.on?.('willClose', () => shutdown())
 
   BackHandler.on('back', () => {
     webView.url =

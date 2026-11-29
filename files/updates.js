@@ -67,8 +67,9 @@ export async function startUpdates({ upgrade, version, name, delay, onchange }) 
       relaunch(bundle)
       return true
     },
+    // the app is leaving: peers are dropped without unannouncing, and closing the store ends any download
     async close() {
-      await swarm.destroy()
+      await swarm.destroy({ force: true })
       await store.close()
     }
   }
