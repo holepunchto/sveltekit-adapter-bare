@@ -27,6 +27,7 @@
     "bare-encoding": "^1.0.3",
     "bare-fetch": "^2.9.0",
     "bare-fs": "^4.7.1",
+    "bare-gtk": "^0.4.1",
     "bare-http1": "^4.5.6",
     "bare-module": "^6.2.0",
     "bare-native": "^0.3.8",

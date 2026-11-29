@@ -5,7 +5,7 @@ import { Window, View, WebView, Alert } from 'bare-native'
 import { command, flag } from 'paparam'
 import { handler } from 'HANDLER'
 import BackHandler from '#navigation'
-import { exit } from '#exit'
+import { onclose, exit } from '#exit'
 import { startUpdates } from './updates.js'
 
 globalThis.crypto = webcrypto
@@ -154,9 +154,7 @@ server.listen(requested_port, host, () => {
       )
   }
 
-  // AppKitWindow (macOS) emits 'willClose' when the user clicks the red X.
-  // Without this the process keeps running after the window is gone.
-  win.native?.on?.('willClose', () => shutdown())
+  onclose(win, () => shutdown())
 
   BackHandler.on('back', () => {
     webView.url =
