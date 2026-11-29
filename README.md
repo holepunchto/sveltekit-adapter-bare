@@ -48,7 +48,7 @@ Options:
 | `window.width`       | `800`     | Native window width in pixels.                  |
 | `window.height`      | `600`     | Native window height in pixels.                 |
 | `window.inspectable` | `false`   | Enable the WebView's remote DevTools inspector. |
-| `updates`            | `{}`      | `false` turns Pear updates off; `{ prompt: false }` keeps them but drops the built-in prompt. |
+| `updates`            | `{}`      | `false` turns Pear updates off; `{ prompt: false }` keeps them but drops the built-in prompt; `{ delay }` caps, in ms, the random wait before a release found while running downloads (default an hour). |
 
 ## Vite plugin
 
@@ -139,7 +139,11 @@ Your own update UI instead: set `updates: { prompt: false }` and listen in the p
 {/if}
 ```
 
-`status` is `off` (no link, or not an installed bundle), `current`, `downloading` (with
+A release is fetched as soon as the app opens. One staged while it runs waits a random time, up to
+`delay` (an hour by default), so a popular release does not swamp its seeders.
+
+`status` is `off` (no link, or not an installed bundle), `current`, `scheduled` (found while running,
+with `at`, when it will download), `downloading` (with
 `progress` from 0 to 1), `ready` (with `next`, the new version) or `error`. Without `upgrade`, the
 updater, Corestore and Hyperswarm stay out of the bundle.
 

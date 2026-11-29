@@ -36,7 +36,7 @@ export function vitePlugin() {
 
 /**
  * @typedef {{ width?: number, height?: number, inspectable?: boolean }} WindowOpts
- * @typedef {{ prompt?: boolean }} UpdatesOpts
+ * @typedef {{ prompt?: boolean, delay?: number }} UpdatesOpts
  * @type {(opts?: { out?: string, window?: WindowOpts, updates?: UpdatesOpts | false }) => import('@sveltejs/kit').Adapter}
  */
 export default function (opts = {}) {
@@ -228,7 +228,8 @@ function updates_config(pkg, updates) {
     version: pkg.version,
     name: pkg.name,
     title: pkg.productName || pkg.name,
-    prompt: updates.prompt !== false
+    prompt: updates.prompt !== false,
+    delay: Number.isInteger(updates.delay) ? updates.delay : null
   }
 }
 

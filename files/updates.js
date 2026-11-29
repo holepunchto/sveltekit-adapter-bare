@@ -14,7 +14,7 @@ const BUNDLE = /\.app$/
 /**
  * @param {{ upgrade: string, version: string, name: string, onchange: (state: object) => void }} opts
  */
-export async function startUpdates({ upgrade, version, name, onchange }) {
+export async function startUpdates({ upgrade, version, name, delay, onchange }) {
   const bundle = installed()
   // only an installed desktop app can be swapped; a bare run or a mobile package has none
   if (!bundle) return null
@@ -30,7 +30,9 @@ export async function startUpdates({ upgrade, version, name, onchange }) {
     version,
     upgrade,
     app: bundle,
-    name: path.basename(bundle)
+    name: path.basename(bundle),
+    // a release found while running waits a random time up to this, so seeders are not swamped; one found at start does not
+    ...(Number.isInteger(delay) && { delay })
   })
 
   let state = { status: 'current', version, next: null, progress: null }
@@ -40,6 +42,7 @@ export async function startUpdates({ upgrade, version, name, onchange }) {
   }
 
   updater.on('error', (err) => set({ status: 'error', error: String(err?.message ?? err) }))
+  updater.on('update-scheduled', (wait) => set({ status: 'scheduled', at: Date.now() + wait }))
   updater.on('updating', () => set({ status: 'downloading' }))
   updater.on('updating-progress', ({ download }) => set({ progress: download?.progress ?? null }))
   updater.on('updated', () => set({ status: 'ready', next: updater.nextVersion, progress: 1 }))
