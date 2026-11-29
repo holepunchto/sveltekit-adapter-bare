@@ -89,9 +89,10 @@ function onUpdate(state) {
   // the free update UI: one native prompt per update, unless the app shows its own
   if (state.status === 'ready' && UPDATES.prompt && !prompted) {
     prompted = true
+    // a dialog closed without choosing answers with its last button, so that one is Later
     Alert.alert(`${UPDATES.title} ${state.next} is ready`, 'Restart now to update?', [
-      { text: 'Later', style: 'cancel' },
-      { text: 'Restart', onPress: () => restartIntoUpdate() }
+      { text: 'Restart', onPress: () => restartIntoUpdate() },
+      { text: 'Later', style: 'cancel' }
     ])
   }
 }
