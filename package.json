@@ -51,7 +51,7 @@
   },
   "scripts": {
     "format": "prettier . --write",
-    "test": "brittle-bare test/index.js",
+    "test": "brittle-node test/index.js",
     "lint": "prettier . --check && lunte"
   },
   "repository": {

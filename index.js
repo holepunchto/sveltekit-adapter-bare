@@ -200,7 +200,10 @@ export default function (opts = {}) {
 
       // without an upgrade link the updater and its swarm stay out of the bundle entirely
       if (!over_the_air) {
-        writeFileSync(join(out, 'updates.js'), 'export async function startUpdates() {\n  return null\n}\n')
+        writeFileSync(
+          join(out, 'updates.js'),
+          'export async function startUpdates() {\n  return null\n}\n'
+        )
       }
     },
 
