@@ -24,7 +24,7 @@
     "bare-fs": "^4.7.1",
     "bare-gtk": "^0.4.1",
     "bare-http1": "^4.5.6",
-    "bare-module": "^6.2.0",
+    "bare-module": "^7.5.3",
     "bare-native": "^0.3.8",
     "bare-os": "^3.9.4",
     "bare-path": "^3.1.2",
