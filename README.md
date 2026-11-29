@@ -42,13 +42,13 @@ export default config
 
 Options:
 
-| option               | default   | description                                     |
-| -------------------- | --------- | ----------------------------------------------- |
-| `out`                | `'build'` | Directory to emit the server bundle.            |
-| `window.width`       | `800`     | Native window width in pixels.                  |
-| `window.height`      | `600`     | Native window height in pixels.                 |
-| `window.inspectable` | `false`   | Enable the WebView's remote DevTools inspector. |
-| `updates`            | `{}`      | `false` turns Pear updates off; `{ prompt: false }` keeps them but drops the built-in prompt; `{ delay }` caps, in ms, the random wait before a release found while running downloads (default an hour). |
+| option               | default   | description                                                 |
+| -------------------- | --------- | ----------------------------------------------------------- |
+| `out`                | `'build'` | Directory to emit the server bundle.                        |
+| `window.width`       | `800`     | Native window width in pixels.                              |
+| `window.height`      | `600`     | Native window height in pixels.                             |
+| `window.inspectable` | `false`   | Enable the WebView's remote DevTools inspector.             |
+| `updates`            | `{}`      | Pear updates, see [below](#over-the-air-updates-with-pear). |
 
 ## Vite plugin
 
@@ -116,7 +116,14 @@ each named after `productName` (or `name`), as `bare-build --package` makes them
 
 The installed app looks for updates while it runs and downloads them in the background. When
 one is ready it asks, in a native dialog, whether to restart into it; the update swaps the
-installed `.AppImage` or `.app` for the new one and opens it again.
+installed `.AppImage` or `.app` for the new one and opens it again. Closing the dialog answers
+Later.
+
+| option           | default   | description                                                           |
+| ---------------- | --------- | --------------------------------------------------------------------- |
+| `updates`        | `{}`      | `false` turns updates off even when `package.json` has a link.        |
+| `updates.prompt` | `true`    | `false` drops the native dialog, for an app with its own update UI.   |
+| `updates.delay`  | `3600000` | Most ms a release found while the app runs waits before it downloads. |
 
 Your own update UI instead: set `updates: { prompt: false }` and listen in the page.
 
@@ -149,7 +156,7 @@ updater, Corestore and Hyperswarm stay out of the bundle.
 
 ## Graceful shutdown and `sveltekit:close`
 
-The adapter fires `sveltekit:close` on process exit (Ctrl-C, SIGTERM, and native window close). Use it to tear down long-lived resources:
+The adapter fires `sveltekit:close` on process exit (Ctrl-C, SIGTERM, and native window close), and waits for its handlers before the process exits. Use it to tear down long-lived resources:
 
 ```ts
 // src/hooks.server.ts
@@ -158,7 +165,9 @@ process.on('sveltekit:close', async () => {
 })
 ```
 
-**macOS window close caveat**: `AppKitWindow` emits `will-close` but the `NativeWindow` wrapper does not forward it. The adapter hooks `win._native?.on?.('will-close', shutdown)` directly, so Ctrl-X on the window triggers the same clean shutdown as Ctrl-C.
+`bare-native`'s `Window` does not forward the native window's close, so the adapter listens on the native window itself: `willClose` on macOS and `closeRequest` on Linux.
+
+**Linux exit status**: bare-gtk's runtime can corrupt the heap as it tears Bare down once WebKitGTK has loaded. So on Linux, after `sveltekit:close`, the app ends as the signal would have ended it, exit status 130 after Ctrl-C and 143 otherwise, instead of exiting 0.
 
 ## Build
 
