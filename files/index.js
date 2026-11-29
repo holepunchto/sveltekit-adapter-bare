@@ -17,7 +17,7 @@ globalThis.__BARE_WS_TOKEN = webcrypto.randomUUID()
 
 const cmd = command(
   'app',
-  flag('--host <host>', 'Host to listen on').default('0.0.0.0'),
+  flag('--host <host>', 'Host to listen on').default('127.0.0.1'),
   flag('--port <port>', 'Port to listen on (0 = random, OS-assigned)').default('0'),
   flag('--width <px>', 'Window width').default('WINDOW_WIDTH'),
   flag('--height <px>', 'Window height').default('WINDOW_HEIGHT'),
@@ -26,7 +26,7 @@ const cmd = command(
 
 cmd.parse(process.argv.slice(2), { run: false })
 
-const host = cmd.flags.host ?? '0.0.0.0'
+const host = cmd.flags.host ?? '127.0.0.1'
 const requested_port = Number(cmd.flags.port ?? 0)
 const width = Number(cmd.flags.width ?? WINDOW_WIDTH)
 const height = Number(cmd.flags.height ?? WINDOW_HEIGHT)

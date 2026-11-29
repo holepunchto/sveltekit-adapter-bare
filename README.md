@@ -186,7 +186,7 @@ The emitted entry (`build/index.js`) is a small `paparam` CLI that spins up `bar
 
 Flags:
 
-- `--host` (default `0.0.0.0`) — interface to listen on.
+- `--host` (default `127.0.0.1`) — interface to listen on. Pass `0.0.0.0` to reach the app from other devices.
 - `--port` (default `0`) — TCP port. `0` asks the OS for a free port; the chosen port is logged at startup and handed to the WebView automatically.
 - `--width`, `--height` — native window size (override `window` option from `svelte.config.js`).
 - `--inspectable` — enable the WebView's remote inspector (connect from desktop Chrome via `chrome://inspect`).
