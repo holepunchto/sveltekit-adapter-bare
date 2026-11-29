@@ -40,7 +40,7 @@ export function vitePlugin() {
  * @type {(opts?: { out?: string, window?: WindowOpts, updates?: UpdatesOpts | false }) => import('@sveltejs/kit').Adapter}
  */
 export default function (opts = {}) {
-  const { out = 'build', window: win = {}, updates = {} } = opts
+  const { out = 'build', window: win = {}, updates = {}, port } = opts
   const { width = 800, height = 600, inspectable = false } = win
 
   return {
@@ -194,7 +194,8 @@ export default function (opts = {}) {
           WINDOW_WIDTH: String(width),
           WINDOW_HEIGHT: String(height),
           WINDOW_INSPECTABLE: String(inspectable),
-          BARE_UPDATES: JSON.stringify(over_the_air)
+          BARE_UPDATES: JSON.stringify(over_the_air),
+          APP_PORT: String(port ?? app_port(pkg.name))
         }
       })
 
@@ -234,6 +235,14 @@ function updates_config(pkg, updates) {
     prompt: updates.prompt !== false,
     delay: Number.isInteger(updates.delay) ? updates.delay : null
   }
+}
+
+// The WebView's origin includes the port, so a port kept across launches keeps localStorage and IndexedDB.
+// Derived from the name, below Linux's ephemeral range, so two apps rarely share one.
+export function app_port(name = 'app') {
+  let hash = 0x811c9dc5
+  for (const char of name) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193)
+  return 10000 + ((hash >>> 0) % 20000)
 }
 
 /**

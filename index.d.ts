@@ -19,6 +19,8 @@ export interface AdapterOptions {
   window?: WindowOptions
   /** Pear updates from the `upgrade` link in package.json, or `false` to turn them off. */
   updates?: UpdatesOptions | false
+  /** The port the app listens on, kept across launches so web storage persists. Defaults to one derived from the package name. */
+  port?: number
 }
 
 export default function plugin(opts?: AdapterOptions): Adapter

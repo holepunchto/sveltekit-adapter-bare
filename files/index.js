@@ -18,7 +18,7 @@ globalThis.__BARE_WS_TOKEN = webcrypto.randomUUID()
 const cmd = command(
   'app',
   flag('--host <host>', 'Host to listen on').default('127.0.0.1'),
-  flag('--port <port>', 'Port to listen on (0 = random, OS-assigned)').default('0'),
+  flag('--port <port>', 'Port to listen on (0 = random, OS-assigned)').default('APP_PORT'),
   flag('--width <px>', 'Window width').default('WINDOW_WIDTH'),
   flag('--height <px>', 'Window height').default('WINDOW_HEIGHT'),
   flag('--inspectable', 'Enable WebView inspector')
@@ -27,7 +27,7 @@ const cmd = command(
 cmd.parse(process.argv.slice(2), { run: false })
 
 const host = cmd.flags.host ?? '127.0.0.1'
-const requested_port = Number(cmd.flags.port ?? 0)
+const requested_port = Number(cmd.flags.port ?? APP_PORT)
 const width = Number(cmd.flags.width ?? WINDOW_WIDTH)
 const height = Number(cmd.flags.height ?? WINDOW_HEIGHT)
 const inspectable = cmd.flags.inspectable === true || WINDOW_INSPECTABLE
@@ -127,7 +127,15 @@ async function shutdown(signal) {
 process.on('SIGINT', () => shutdown('SIGINT'))
 process.on('SIGTERM', () => shutdown('SIGTERM'))
 
-server.listen(requested_port, host, () => {
+// another app or copy holding the port costs this launch its saved web storage, not its start
+server.on('error', (err) => {
+  if (err.code !== 'EADDRINUSE' || server.listening) throw err
+  console.log(`Port ${requested_port} is in use; listening on a free one`)
+  server.listen(0, host)
+})
+
+server.listen(requested_port, host)
+server.on('listening', () => {
   // `port: 0` asks the OS for a free port; read the real one back so the
   // WebView connects to the actual listening port.
   const { port } = server.address()

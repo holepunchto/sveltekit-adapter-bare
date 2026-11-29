@@ -3,7 +3,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { pathToFileURL } from 'url'
-import adapter from '../index.js'
+import adapter, { app_port } from '../index.js'
 
 const LINK = 'pear://mawqbyuy6w4nkz1krmrdo1zaurhkinzdpahybezwzeginjg5brwy'
 
@@ -63,6 +63,16 @@ test('an upgrade that is not a pear link is rejected', async (t) => {
   const pkg = { name: 'recipe-box', version: '1.0.0', upgrade: 'https://example.com' }
 
   await t.exception(adapt(t, pkg), /must be a pear:\/\/ link/)
+})
+
+test('the app keeps one port per name across builds, unless the options set one', async (t) => {
+  const out = await adapt(t, { name: 'recipe-box', version: '1.0.0' })
+  t.is(port(out), app_port('recipe-box'))
+  t.not(app_port('recipe-box'), app_port('tip-split'))
+  t.ok(app_port('recipe-box') >= 10000 && app_port('recipe-box') < 30000)
+
+  const chosen = await adapt(t, { name: 'recipe-box', version: '1.0.0' }, { port: 4321 })
+  t.is(port(chosen), 4321)
 })
 
 test('an upgrade link without a version is rejected', async (t) => {
@@ -125,6 +135,11 @@ function builder(dir) {
       }
     }
   }
+}
+
+function port(out) {
+  const entry = fs.readFileSync(path.join(out, 'index.js'), 'utf8')
+  return Number(entry.match(/^const requested_port = Number\(cmd\.flags\.port \?\? (\d+)\)$/m)[1])
 }
 
 function updates(out) {
