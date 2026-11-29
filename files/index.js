@@ -32,7 +32,7 @@ const width = Number(cmd.flags.width ?? WINDOW_WIDTH)
 const height = Number(cmd.flags.height ?? WINDOW_HEIGHT)
 const inspectable = cmd.flags.inspectable === true || WINDOW_INSPECTABLE
 
-// { upgrade, version, name, title, prompt } from the app's package.json, or null without an upgrade link
+// { upgrade, version, name, title, prompt, delay } from the app's package.json, or null without an upgrade link
 const UPDATES = BARE_UPDATES
 let updates = null
 let updateState = UPDATES ? { status: 'current', version: UPDATES.version } : { status: 'off' }
@@ -148,7 +148,11 @@ server.listen(requested_port, host, () => {
 
   if (UPDATES) {
     startUpdates({ ...UPDATES, onchange: onUpdate })
-      .then((started) => (updates = started))
+      .then((started) => {
+        updates = started
+        // a bare run or a mobile package has no installed bundle to swap
+        if (!started) onUpdate({ status: 'off' })
+      })
       .catch((err) =>
         onUpdate({ ...updateState, status: 'error', error: String(err?.message ?? err) })
       )
