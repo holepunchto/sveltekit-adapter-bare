@@ -7,6 +7,10 @@
       "android": "./libs/navigation/android.js",
       "default": "./libs/navigation/default.js"
     },
+    "#exit": {
+      "linux": "./libs/exit/linux.js",
+      "default": "./libs/exit/default.js"
+    },
     "process": {
       "bare": "bare-process",
       "default": "process"
@@ -15,14 +19,19 @@
   "dependencies": {
     "b4a": "^1.6.7",
     "bare-crypto": "^1.13.4",
+    "bare-daemon": "^1.2.6",
     "bare-fetch": "^2.8.2",
     "bare-fs": "^4.7.1",
+    "bare-gtk": "^0.4.1",
     "bare-http1": "^4.5.6",
-    "bare-module": "^6.2.0",
+    "bare-module": "^7.5.3",
     "bare-native": "^0.3.8",
+    "bare-os": "^3.9.4",
+    "bare-path": "^3.1.2",
     "bare-process": "^4.4.1",
     "bare-stream": "^2.9.1",
     "bare-url": "^2.4.2",
-    "paparam": "^1.10.1"
+    "paparam": "^1.10.1",
+    "pear-runtime": "^1.4.0"
   }
 }

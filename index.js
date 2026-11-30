@@ -36,10 +36,11 @@ export function vitePlugin() {
 
 /**
  * @typedef {{ width?: number, height?: number, inspectable?: boolean }} WindowOpts
- * @type {(opts?: { out?: string, window?: WindowOpts }) => import('@sveltejs/kit').Adapter}
+ * @typedef {{ prompt?: boolean, delay?: number }} UpdatesOpts
+ * @type {(opts?: { out?: string, window?: WindowOpts, updates?: UpdatesOpts | false }) => import('@sveltejs/kit').Adapter}
  */
 export default function (opts = {}) {
-  const { out = 'build', window: win = {} } = opts
+  const { out = 'build', window: win = {}, updates = {}, port } = opts
   const { width = 800, height = 600, inspectable = false } = win
 
   return {
@@ -182,6 +183,9 @@ export default function (opts = {}) {
       mkdirSync(join(out, 'prerendered'), { recursive: true })
       writeFileSync(join(out, 'assets.js'), generate_assets_module(out))
 
+      const over_the_air = updates_config(pkg, updates)
+      if (over_the_air) builder.log.minor(`Updates from ${over_the_air.upgrade}`)
+
       builder.copy(files, out, {
         replace: {
           HANDLER: './handler.js',
@@ -189,15 +193,56 @@ export default function (opts = {}) {
           SERVER: './server/index.js',
           WINDOW_WIDTH: String(width),
           WINDOW_HEIGHT: String(height),
-          WINDOW_INSPECTABLE: String(inspectable)
+          WINDOW_INSPECTABLE: String(inspectable),
+          BARE_UPDATES: JSON.stringify(over_the_air),
+          APP_PORT: String(port ?? app_port(pkg.name))
         }
       })
+
+      // without an upgrade link the updater and its swarm stay out of the bundle entirely
+      if (!over_the_air) {
+        writeFileSync(
+          join(out, 'updates.js'),
+          'export async function startUpdates() {\n  return null\n}\n'
+        )
+      }
     },
 
     supports: {
       read: () => true
     }
   }
+}
+
+/**
+ * The app's Pear updates, from package.json: "upgrade" is its pear:// link and "version" must rise
+ * for a staged build to count as an update. null when it has no link or updates are turned off.
+ * @param {Record<string, any>} pkg
+ * @param {UpdatesOpts | false} updates
+ */
+function updates_config(pkg, updates) {
+  if (updates === false || !pkg.upgrade) return null
+  if (!/^pear:\/\//.test(pkg.upgrade)) {
+    throw new Error(`package.json "upgrade" must be a pear:// link, not ${pkg.upgrade}`)
+  }
+  if (!pkg.version) throw new Error('package.json needs a "version" for updates to compare against')
+
+  return {
+    upgrade: pkg.upgrade,
+    version: pkg.version,
+    name: pkg.name,
+    title: pkg.productName || pkg.name,
+    prompt: updates.prompt !== false,
+    delay: Number.isInteger(updates.delay) ? updates.delay : null
+  }
+}
+
+// The WebView's origin includes the port, so a port kept across launches keeps localStorage and IndexedDB.
+// Derived from the name, below Linux's ephemeral range, so two apps rarely share one.
+export function app_port(name = 'app') {
+  let hash = 0x811c9dc5
+  for (const char of name) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193)
+  return 10000 + ((hash >>> 0) % 20000)
 }
 
 /**
@@ -236,6 +281,8 @@ function patch_dynamic_imports(dir) {
       // Leave JSDoc type imports like `import('./types.js').CspConfig` alone.
       const line = src.slice(src.lastIndexOf('\n', offset) + 1, offset)
       if (/^\s*(\*|\/\/)/.test(line)) return match
+      // or one inside a block comment opened earlier on the line, like an inline /** @type {import('./x.js')} */
+      if (line.lastIndexOf('/*') > line.lastIndexOf('*/')) return match
 
       let name = hoisted.get(specifier)
       if (!name) {
