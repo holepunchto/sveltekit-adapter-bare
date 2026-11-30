@@ -5,9 +5,7 @@ import os from 'bare-os'
 import path from 'bare-path'
 import process from 'bare-process'
 import { spawn } from 'bare-daemon'
-import Corestore from 'corestore'
-import Hyperswarm from 'hyperswarm'
-import Updater from 'pear-runtime-updater'
+import PearRuntime from 'pear-runtime'
 
 const BUNDLE = /\.app$/
 
@@ -19,21 +17,18 @@ export async function startUpdates({ upgrade, version, name, delay, onchange }) 
   // only an installed desktop app can be swapped; a bare run or a mobile package has none
   if (!bundle) return null
 
-  const store = new Corestore(path.join(dataDir(name), 'pear-runtime', 'corestore'))
-  const swarm = new Hyperswarm()
-  swarm.on('connection', (connection) => store.replicate(connection))
-
-  const updater = new Updater({
-    // the swap is a rename, so the download lands beside the bundle, on its volume
-    dir: path.join(path.dirname(bundle), `.${path.basename(bundle)}-update`),
-    store,
+  // the store, the client-only swarm and the downloaded release live in the app's data dir
+  const pear = new PearRuntime({
+    dir: dataDir(name),
     version,
     upgrade,
     app: bundle,
+    // the file applyUpdate swaps under by-arch/<host>/app/, which pear install names after the bundle
     name: path.basename(bundle),
     // a release found while running waits a random time up to this, so seeders are not swamped; one found at start does not
     ...(Number.isInteger(delay) && { delay })
   })
+  const { updater } = pear
 
   let state = { status: 'current', version, next: null, progress: null }
   const set = (change) => {
@@ -41,14 +36,14 @@ export async function startUpdates({ upgrade, version, name, delay, onchange }) 
     onchange(state)
   }
 
+  pear.on('error', (err) => set({ status: 'error', error: String(err?.message ?? err) }))
   updater.on('error', (err) => set({ status: 'error', error: String(err?.message ?? err) }))
   updater.on('update-scheduled', (wait) => set({ status: 'scheduled', at: Date.now() + wait }))
   updater.on('updating', () => set({ status: 'downloading' }))
   updater.on('updating-progress', ({ download }) => set({ progress: download?.progress ?? null }))
   updater.on('updated', () => set({ status: 'ready', next: updater.nextVersion, progress: 1 }))
 
-  await updater.ready()
-  swarm.join(updater.drive.core.discoveryKey)
+  await pear.ready()
 
   return {
     get state() {
@@ -67,10 +62,8 @@ export async function startUpdates({ upgrade, version, name, delay, onchange }) 
       relaunch(bundle)
       return true
     },
-    // the app is leaving: peers are dropped without unannouncing, and closing the store ends any download
     async close() {
-      await swarm.destroy({ force: true })
-      await store.close()
+      await pear.close()
     }
   }
 }

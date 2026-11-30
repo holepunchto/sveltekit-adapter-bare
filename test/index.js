@@ -11,7 +11,7 @@ test('without an upgrade link updates are off and the updater stays out', async 
   const out = await adapt(t, { name: 'recipe-box', version: '1.0.0' })
 
   t.is(updates(out), null)
-  t.absent(fs.readFileSync(path.join(out, 'updates.js'), 'utf8').includes('pear-runtime-updater'))
+  t.absent(fs.readFileSync(path.join(out, 'updates.js'), 'utf8').includes("from 'pear-runtime'"))
   t.is(await started(out), null)
 })
 
@@ -31,7 +31,7 @@ test('an upgrade link turns updates on from package.json', async (t) => {
     prompt: true,
     delay: null
   })
-  t.ok(fs.readFileSync(path.join(out, 'updates.js'), 'utf8').includes('pear-runtime-updater'))
+  t.ok(fs.readFileSync(path.join(out, 'updates.js'), 'utf8').includes("from 'pear-runtime'"))
 })
 
 test('the title falls back to the package name', async (t) => {

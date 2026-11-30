@@ -96,7 +96,8 @@ Calling `e.preventDefault()` suppresses the default `history.back()`. To close t
 ## Over-the-air updates with Pear
 
 Give the app a Pear link and it updates itself: set `upgrade` in `package.json`, next to a
-`version` that rises with each release.
+`version` that rises with each release. The app runs [pear-runtime](https://github.com/holepunchto/pear-runtime)
+once it is installed, with its store and downloads in the app's data dir.
 
 ```json
 { "name": "recipe-box", "productName": "Recipe Box", "version": "1.0.3", "upgrade": "pear://…" }
@@ -151,8 +152,8 @@ A release is fetched as soon as the app opens. One staged while it runs waits a 
 
 `status` is `off` (no link, or not an installed bundle), `current`, `scheduled` (found while running,
 with `at`, when it will download), `downloading` (with
-`progress` from 0 to 1), `ready` (with `next`, the new version) or `error`. Without `upgrade`, the
-updater, Corestore and Hyperswarm stay out of the bundle.
+`progress` from 0 to 1), `ready` (with `next`, the new version) or `error`. Without `upgrade`,
+pear-runtime stays out of the bundle.
 
 ## Graceful shutdown and `sveltekit:close`
 
